@@ -1,0 +1,64 @@
+name: CD
+on:
+  workflow_run:
+    workflows: [CI]
+    branches: [main]
+    types: [completed]
+permissions: {}
+concurrency:
+  group: render-laboratorio
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+      APP_URL: ${{ vars.RENDER_APP_URL }}
+      EXPECTED_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      # No checkout: este job privilegiado no ejecuta código descargado del PR.
+      - name: Publicar la revision aprobada y verificarla
+        shell: python
+        run: |
+          import json, os, re, time, urllib.request, urllib.parse, urllib.error
+          sha = os.environ["EXPECTED_SHA"]
+          hook = urllib.parse.urlsplit(os.environ["DEPLOY_HOOK"])
+          app = urllib.parse.urlsplit(os.environ["APP_URL"])
+          if not re.fullmatch(r"[0-9a-f]{40}", sha):
+              raise SystemExit("SHA invalido")
+          if hook.scheme != "https" or hook.netloc != "api.render.com" or not hook.path.startswith("/deploy/"):
+              raise SystemExit("Revisar el secret del deploy hook")
+          if app.scheme != "https" or not app.netloc.endswith(".onrender.com") or app.path not in ("", "/") or app.query or app.fragment:
+              raise SystemExit("RENDER_APP_URL debe ser el origen HTTPS de Render")
+          query = urllib.parse.parse_qs(hook.query)
+          query["ref"] = [sha]
+          url = urllib.parse.urlunsplit(hook._replace(query=urllib.parse.urlencode(query, doseq=True)))
+          try:
+              request = urllib.request.Request(url, method="POST")
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  if response.status not in (200, 202):
+                      raise SystemExit("Respuesta inesperada del hook")
+          except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError):
+              raise SystemExit("No se pudo solicitar el despliegue. Revisar Render y el secret.")
+          print("Solicitud aceptada para", sha)
+          health = urllib.parse.urlunsplit((app.scheme, app.netloc, "/healthz/", "", ""))
+          deadline = time.monotonic() + 900
+          while time.monotonic() < deadline:
+              try:
+                  request = urllib.request.Request(health, headers={"Cache-Control": "no-cache"})
+                  with urllib.request.urlopen(request, timeout=10) as response:
+                      data = json.loads(response.read(16384))
+                      if response.status == 200 and data.get("status") == "ok" and data.get("revision") == sha:
+                          print("Revision publicada y base de datos disponible:", sha)
+                          break
+              except (urllib.error.URLError, TimeoutError, ValueError):
+                  pass
+              time.sleep(10)
+          else:
+              raise SystemExit("No se confirmo la revision en 15 minutos. Revisar eventos y logs de Render.")

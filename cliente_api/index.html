@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mis productos · Cliente API</title>
+    <link rel="icon" href="data:,">
+    <style>
+        body { margin: 0; background: #eef4f3; color: #172b2a; font: 1rem system-ui, sans-serif; }
+        main { max-width: 42rem; margin: 3rem auto; padding: 0 1.25rem; }
+        h1 { margin-bottom: .75rem; }
+        h2 { font-size: 1.2rem; margin-top: 0; }
+        section, #login { background: white; border: 1px solid #c8d9d6; border-radius: .75rem; padding: 1.25rem; margin: 1rem 0; }
+        fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+        label { display: block; margin-bottom: .75rem; }
+        input, textarea { display: block; box-sizing: border-box; width: 100%; margin-top: .25rem; padding: .5rem; font: inherit; border: 1px solid #77938e; border-radius: .35rem; }
+        button { background: #155c53; color: white; border: 0; border-radius: .35rem; padding: .55rem .85rem; font: inherit; cursor: pointer; }
+        button:disabled { opacity: .6; cursor: default; }
+        .fila { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; }
+        .fila > label { flex: 1 1 8rem; }
+        #estado[data-error] { color: #9a251d; }
+        li { margin-block: .65rem; overflow-wrap: anywhere; }
+    </style>
+    <script src="app.js" defer></script>
+</head>
+<body>
+    <main>
+        <h1>Mis productos</h1>
+        <p id="estado" role="status">Conectando con la API…</p>
+
+        <form id="login" method="post">
+            <h2>Iniciar sesión</h2>
+            <fieldset disabled>
+                <label>Usuario
+                    <input name="username" autocomplete="username" required>
+                </label>
+                <label>Contraseña
+                    <input name="password" type="password" autocomplete="current-password" required>
+                </label>
+                <button type="submit">Ingresar</button>
+            </fieldset>
+        </form>
+
+        <div id="productos" hidden>
+            <div class="fila">
+                <span id="usuario"></span>
+                <button id="salir" type="button">Cerrar sesión</button>
+            </div>
+
+            <section>
+                <h2>Nuevo producto</h2>
+                <form id="nuevo-producto" method="post">
+                    <fieldset disabled>
+                        <label>Nombre
+                            <input name="nombre" maxlength="100" required>
+                        </label>
+                        <label>Descripción
+                            <textarea name="descripcion" rows="2"></textarea>
+                        </label>
+                        <div class="fila">
+                            <label>Precio
+                                <input name="precio" type="number" min="0" max="99999999.99" step="0.01" required>
+                            </label>
+                            <label>Stock
+                                <input name="stock" type="number" min="0" step="1" value="0" required>
+                            </label>
+                        </div>
+                        <button type="submit">Guardar producto</button>
+                    </fieldset>
+                </form>
+            </section>
+
+            <section>
+                <div class="fila">
+                    <h2>Productos registrados</h2>
+                    <button id="actualizar" type="button">Actualizar lista</button>
+                </div>
+                <p id="lista-vacia" hidden>Aún no tienes productos registrados.</p>
+                <ul id="lista" aria-label="Productos registrados"></ul>
+            </section>
+        </div>
+    </main>
+</body>
+</html>
