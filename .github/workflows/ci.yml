@@ -12,11 +12,13 @@ jobs:
     env:
       SECRET_KEY: solo-ci-sin-uso-en-produccion
       DJANGO_SETTINGS_MODULE: core.ci_settings
+      DATABASE_URL: "sqlite:///:memory:"
+      STATICFILES_BACKEND: django.contrib.staticfiles.storage.StaticFilesStorage
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
-          python-version: '3.12'
+          python-version: "3.12"
       - run: python -m pip install -r requirements-render.txt
       - run: python manage.py check
       - run: python manage.py makemigrations --check --dry-run
